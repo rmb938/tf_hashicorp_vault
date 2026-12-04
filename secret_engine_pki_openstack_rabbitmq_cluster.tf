@@ -134,7 +134,7 @@ resource "vault_pki_secret_backend_role" "pki_openstack_rabbitmq_cluster_interme
   server_flag         = false
   client_flag         = true
   key_type            = "ec"
-  key_bits            = 256
+  key_bits            = 384
   generate_lease      = false
   no_store            = true
   not_before_duration = "30s"
