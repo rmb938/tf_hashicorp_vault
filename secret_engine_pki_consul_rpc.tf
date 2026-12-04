@@ -133,7 +133,7 @@ resource "vault_pki_secret_backend_role" "pki_consul_rpc_intermediate" {
   server_flag         = true
   client_flag         = true
   key_type            = "ec"
-  key_bits            = 256
+  key_bits            = 384
   generate_lease      = false
   no_store            = true
   not_before_duration = "30s"
