@@ -8,7 +8,10 @@ Terraform to manage Hashicorp Vault
   vault auth enable -path=jwt-gha jwt
   vault write auth/jwt-gha/config oidc_discovery_url="https://token.actions.githubusercontent.com" bound_issuer="https://token.actions.githubusercontent.com"
   ```
-* Create a role for this github repo
+* Create two roles for this github repo
+  * `gha_rmb938_tf_hashicorp_vault` (apply): only the main apply, which runs on a push to `main` in the
+    `apply` environment.
+  * `gha_rmb938_tf_hashicorp_vault_plan` (plan): PR plans, read-only policy (below).
   ```bash
   vault write auth/jwt-gha/role/gha_rmb938_tf_hashicorp_vault -<<EOF
   {
@@ -17,11 +20,31 @@ Terraform to manage Hashicorp Vault
     "role_type": "jwt",
     "policies": ["default", "gha_rmb938_tf_hashicorp_vault"],
     "ttl": "1h",
-    "bound_claims": { "repository_id": ["840079927"] }
+    "bound_claims": {
+      "repository_id": ["840079927"],
+      "environment": ["apply"],
+      "ref": ["refs/heads/main"],
+      "ref_type": ["branch"],
+      "event_name": ["push"]
+    }
+  }
+  EOF
+
+  vault write auth/jwt-gha/role/gha_rmb938_tf_hashicorp_vault_plan -<<EOF
+  {
+    "user_claim": "repository",
+    "bound_audiences": "https://github.com/rmb938",
+    "role_type": "jwt",
+    "policies": ["default", "gha_rmb938_tf_hashicorp_vault_plan"],
+    "ttl": "1h",
+    "bound_claims": {
+      "repository_id": ["840079927"],
+      "event_name": ["pull_request"]
+    }
   }
   EOF
   ```
-* Create a policy for this github repo TODO: This will forever grow, we need a better way...
+* Create the apply policy for this github repo TODO: This will forever grow, we need a better way...
   ```bash
   vault policy write gha_rmb938_tf_hashicorp_vault -<<EOF
   path "auth/token/create" {
@@ -140,6 +163,9 @@ Terraform to manage Hashicorp Vault
 
   path "consul/config/access" {
     capabilities = ["create", "read", "update"]
+  }
+  path "consul/roles/gha_*" {
+    capabilities = ["create", "read", "update", "delete"]
   }
 
   path "pki_openstack_postgres_patroni_root/config/issuers" {
@@ -353,6 +379,74 @@ Terraform to manage Hashicorp Vault
   }
   path "pki_openstack_ovn_ovsdb_intermediate/roles/+" {
     capabilities = ["create", "read", "update", "delete"]
+  }
+  EOF
+  ```
+* Create the plan policy for this github repo: read-only, covering what `terraform plan` refreshes.
+  It can read the secrets this repo manages; they're in its state too, which PR plans can already read.
+  Don't widen it to `+/creds/*` (reading those mints credentials) or to `transit_*/export/*`.
+  ```bash
+  vault policy write gha_rmb938_tf_hashicorp_vault_plan -<<EOF
+  path "auth/token/create" {
+    capabilities = ["update"]
+  }
+
+  # vault_policy
+  path "sys/policies/acl/*" {
+    capabilities = ["read"]
+  }
+
+  # vault_mount, vault_consul_secret_backend
+  path "sys/mounts/*" {
+    capabilities = ["read"]
+  }
+
+  # vault_auth_backend: sys/auth/* is a root path, so reading it needs sudo
+  path "sys/auth/step-cert" {
+    capabilities = ["read", "sudo"]
+  }
+
+  # vault_jwt_auth_backend_role, vault_cert_auth_backend_role
+  path "auth/jwt-gha/role/*" {
+    capabilities = ["read"]
+  }
+  path "auth/step-cert/certs/*" {
+    capabilities = ["read"]
+  }
+
+  # vault_kv_secret
+  path "secret/consul/*" {
+    capabilities = ["read"]
+  }
+  path "secret/openstack-keystone/*" {
+    capabilities = ["read"]
+  }
+
+  # vault_consul_secret_backend (returns address/scheme, not the token), vault_consul_secret_backend_role
+  path "consul/config/access" {
+    capabilities = ["read"]
+  }
+  path "consul/roles/*" {
+    capabilities = ["read"]
+  }
+
+  # pki_*: config_issuers, issuer, key, role
+  path "+/config/issuers" {
+    capabilities = ["read"]
+  }
+  path "+/issuer/+" {
+    capabilities = ["read"]
+  }
+  path "+/key/+" {
+    capabilities = ["read"]
+  }
+  path "+/roles/+" {
+    capabilities = ["read"]
+  }
+
+  # transit_*: vault_transit_secret_backend_key (key metadata, not key material)
+  path "+/keys/+" {
+    capabilities = ["read"]
   }
   EOF
   ```
