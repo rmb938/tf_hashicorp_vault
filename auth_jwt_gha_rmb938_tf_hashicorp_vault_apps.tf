@@ -10,15 +10,21 @@ path "auth/token/create" {
   capabilities = ["update"]
 }
 
-path "sys/policies/*" {
+# App resources only: tf_hashicorp_vault_apps names every policy and role app-<name>, so this
+# role can't touch the default policy, other CI roles' policies, or core step-cert/Consul roles.
+path "sys/policies/acl/app-*" {
   capabilities = ["create", "read", "update", "delete"]
 }
 
-path "auth/step-cert/certs/*" {
+path "sys/policies/acl/default" {
+  capabilities = ["deny"]
+}
+
+path "auth/${vault_auth_backend.auth_step_cert.path}/certs/app-*" {
   capabilities = ["create", "read", "update", "delete"]
 }
 
-path "consul/roles/*" {
+path "${vault_consul_secret_backend.consul.path}/roles/app-*" {
   capabilities = ["create", "read", "update", "delete"]
 }
 EOT
@@ -69,15 +75,15 @@ path "${vault_consul_secret_backend.consul.path}/creds/${vault_consul_secret_bac
   capabilities = ["read"]
 }
 
-path "sys/policies/acl/*" {
+path "sys/policies/acl/app-*" {
   capabilities = ["read"]
 }
 
-path "auth/step-cert/certs/*" {
+path "auth/${vault_auth_backend.auth_step_cert.path}/certs/app-*" {
   capabilities = ["read"]
 }
 
-path "${vault_consul_secret_backend.consul.path}/roles/*" {
+path "${vault_consul_secret_backend.consul.path}/roles/app-*" {
   capabilities = ["read"]
 }
 EOT
