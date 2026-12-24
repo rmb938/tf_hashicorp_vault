@@ -18,6 +18,9 @@ jobs:
 
     name: Terraform Apply
     runs-on: ubuntu-latest
+    # The `apply` environment only deploys from main. GCS state write access is bound to
+    # this environment (WIF attribute `repository_id_environment` = `<repo id>:apply`).
+    environment: apply
     steps:
       - uses: actions/checkout@v4
 
