@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Bumps the actions in .github/workflows (and the version comment next to each pin, once they're SHA-pinned).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Bumps provider versions in required_providers (and .terraform.lock.hcl, once one is committed).
+  - package-ecosystem: terraform
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      terraform:
+        patterns:
+          - "*"
