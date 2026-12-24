@@ -2,7 +2,7 @@ resource "vault_policy" "gha_rmb938_tf_hashicorp_vault_apps" {
   name = "gha_rmb938_tf_hashicorp_vault_apps"
 
   policy = <<EOT
-path "secret/consul/management_token" {
+path "${vault_consul_secret_backend.consul.path}/creds/${vault_consul_secret_backend_role.gha_rmb938_tf_hashicorp_vault_apps.name}" {
   capabilities = ["read"]
 }
 
@@ -41,6 +41,18 @@ resource "vault_jwt_auth_backend_role" "gha_rmb938_tf_hashicorp_vault_apps" {
     ref_type      = "branch"
     event_name    = "push"
   }
+}
+
+# Main apply's Consul token: short-lived creds instead of the static management token. Not a
+# privilege cut (consul_acl_policy needs acl = "write", which can mint any token), but nothing
+# long-lived sits in CI's reach and a leaked token expires. Like the plan role below, creating
+# this role doesn't contact Consul.
+resource "vault_consul_secret_backend_role" "gha_rmb938_tf_hashicorp_vault_apps" {
+  backend         = vault_consul_secret_backend.consul.path
+  name            = "gha_rmb938_tf_hashicorp_vault_apps"
+  consul_policies = ["global-management"]
+  ttl             = 3600 # 1h, the lease is revoked with the job's Vault token
+  max_ttl         = 3600
 }
 
 # PR plans: read-only. Consul access is a short-lived read-only token from
