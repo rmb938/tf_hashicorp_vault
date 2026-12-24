@@ -13,21 +13,27 @@ jobs:
     name: Terraform Plan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned to commit SHAs (comment = the tag it was on) so a moved tag can't run new
+      # code with this job's secrets.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Tailscale
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3.3.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:githubactions-tf-hashicorp-vault
 
       - name: Auth GCP
-        uses: 'google-github-actions/auth@v2'
+        uses: 'google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed' # v2.1.13
         with:
           workload_identity_provider: 'projects/455628669441/locations/global/workloadIdentityPools/github-actions/providers/gha-tf-hashicorp-vault'
 
-      - uses: smallstep/action-install-step-cli@main
+      # No tags upstream; pinned to main's commit. An explicit version avoids the unauthenticated
+      # "latest release" API lookup, which gets rate limited and installs "null".
+      - uses: smallstep/action-install-step-cli@b2bcb7fdcf0d6362d454b56879e531bf44eccb11 # main, 2023-10-20
+        with:
+          step-cli-version: "0.31.1"
 
       - name: Bootstrap Step CLI
         run: |
@@ -39,7 +45,7 @@ jobs:
 
       - name: Import Secrets
         id: import-secrets
-        uses: hashicorp/vault-action@v3
+        uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
         with:
           url: https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200
           caCertificate: ${{ env.STEP_CA }}
@@ -48,7 +54,7 @@ jobs:
           path: jwt-gha
           exportToken: true
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: "1.17.3"
 
@@ -56,9 +62,10 @@ jobs:
         id: fmt
         run: terraform fmt -check -diff
 
+      # -lockfile=readonly: providers must match the committed .terraform.lock.hcl hashes.
       - name: Terraform Init
         id: init
-        run: terraform init
+        run: terraform init -lockfile=readonly
 
       - name: Terraform Plan
         env:
