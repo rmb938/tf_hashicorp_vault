@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# Queue applies instead of failing on the state lock when merges land close together.
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
 jobs:
   apply:
     permissions:
@@ -51,7 +56,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.10.3"
+          terraform_version: "1.17.3"
 
       - name: Terraform fmt
         id: fmt
