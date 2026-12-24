@@ -49,7 +49,8 @@ jobs:
         with:
           url: https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200
           caCertificate: ${{ env.STEP_CA }}
-          role: gha_rmb938_tf_hashicorp_vault
+          # Read-only plan role; the apply role only accepts the main push in the `apply` environment.
+          role: gha_rmb938_tf_hashicorp_vault_plan
           method: jwt
           path: jwt-gha
           exportToken: true
