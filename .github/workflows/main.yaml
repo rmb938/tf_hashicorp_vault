@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# Queue applies instead of failing on the state lock when merges land close together.
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
 jobs:
   apply:
     permissions:
