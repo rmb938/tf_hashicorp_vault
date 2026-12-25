@@ -53,14 +53,14 @@ jobs:
           sudo curl -fsS --cacert /usr/local/share/ca-certificates/smallstep-homelab-prod.crt https://hl-us-homelab1-step-ca.tailnet-047c.ts.net/intermediates.pem -o /usr/local/share/ca-certificates/smallstep-homelab-prod-intermediates.crt
           sudo chmod 0644 /usr/local/share/ca-certificates/smallstep-homelab-prod-intermediates.crt
           sudo update-ca-certificates
-          curl https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200/v1/sys/health\?standbyok=true | jq .
+          curl https://openbao-1.us-homelab1.hl.rmb938.me:8200/v1/sys/health\?standbyok=true | jq .
           echo "STEP_CA=$(sudo cat /usr/local/share/ca-certificates/smallstep-homelab-prod.crt | base64 -w 0)" >> $GITHUB_ENV
 
       - name: Import Secrets
         id: import-secrets
         uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
         with:
-          url: https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200
+          url: https://openbao-1.us-homelab1.hl.rmb938.me:8200
           caCertificate: ${{ env.STEP_CA }}
           role: gha_rmb938_tf_hashicorp_vault
           method: jwt
@@ -90,4 +90,4 @@ jobs:
       - name: Revoke Vault Token
         if: always()
         run: |
-          curl -XPOST -sv -H "X-Vault-Token: ${{ env.VAULT_TOKEN }}" https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200/v1/auth/token/revoke-self 
+          curl -XPOST -sv -H "X-Vault-Token: ${{ env.VAULT_TOKEN }}" https://openbao-1.us-homelab1.hl.rmb938.me:8200/v1/auth/token/revoke-self 
