@@ -39,6 +39,10 @@ jobs:
         run: |
           sudo step ca root /usr/local/share/ca-certificates/smallstep-homelab-prod.crt --ca-url https://hl-us-homelab1-step-ca.tailnet-047c.ts.net --fingerprint 111301fb085dfc83f5390c0be68df3d68f5584853df0cb4c442383c33f2bd83a
           sudo chmod 0644 /usr/local/share/ca-certificates/smallstep-homelab-prod.crt
+          # Intermediates for the step-cert roles (local.step_ca_bundle); the step CLI has no command for
+          # this, step-ca >= v0.30.2 serves it. Verified against the root fetched above.
+          sudo curl -fsS --cacert /usr/local/share/ca-certificates/smallstep-homelab-prod.crt https://hl-us-homelab1-step-ca.tailnet-047c.ts.net/intermediates.pem -o /usr/local/share/ca-certificates/smallstep-homelab-prod-intermediates.crt
+          sudo chmod 0644 /usr/local/share/ca-certificates/smallstep-homelab-prod-intermediates.crt
           sudo update-ca-certificates
           curl https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200/v1/sys/health\?standbyok=true | jq .
           echo "STEP_CA=$(sudo cat /usr/local/share/ca-certificates/smallstep-homelab-prod.crt | base64 -w 0)" >> $GITHUB_ENV

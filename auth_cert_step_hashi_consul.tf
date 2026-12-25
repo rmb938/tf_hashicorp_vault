@@ -48,7 +48,7 @@ resource "vault_cert_auth_backend_role" "hashi_consul" {
   name         = vault_policy.hashi_consul.name
   display_name = vault_policy.hashi_consul.name
 
-  certificate = file("/usr/local/share/ca-certificates/smallstep-homelab-prod.crt")
+  certificate = local.step_ca_bundle
 
   allowed_common_names = [
     "hashi-consul-1.us-homelab1.hl.rmb938.me",
