@@ -450,3 +450,11 @@ Terraform to manage Hashicorp Vault
   }
   EOF
   ```
+* Tailscale trust credentials (admin console → Settings → Trust credentials → OpenID Connect, issuer GitHub),
+  no Tailscale secret in GitHub. Both have subject `repo:rmb938/tf_hashicorp_vault:*` and a writable
+  `auth_keys` scope:
+  * `apply`: claims `repository_id=840079927` + `environment=apply`, tag `tag:githubactions-tf-hashicorp-vault`.
+  * `plan`: claim `repository_id=840079927`, tag `tag:githubactions-tf-hashicorp-vault-plan`.
+
+  Their client IDs and audiences go in `main.yaml` / `pr.yaml` (not secret). Both tags need a `tagOwners`
+  entry in the tailnet policy.
