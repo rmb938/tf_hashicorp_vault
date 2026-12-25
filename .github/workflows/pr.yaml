@@ -16,11 +16,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Tailscale
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:githubactions-tf-hashicorp-vault
+          oauth-client-id: TvnznVpHib21CNTRL-knAY1N3tqZ11CNTRL
+          audience: api.tailscale.com/TvnznVpHib21CNTRL-knAY1N3tqZ11CNTRL
+          tags: tag:githubactions-tf-hashicorp-vault-plan
 
       - name: Auth GCP
         uses: 'google-github-actions/auth@v2'
@@ -61,9 +61,6 @@ jobs:
         run: terraform init
 
       - name: Terraform Plan
-        env:
-          TAILSCALE_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          TAILSCALE_OAUTH_CLIENT_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
         # -lock=false: only the `apply` environment may write to the GCS state bucket, so PR plans
         # can't take the state lock. Reading without it is safe: GCS writes are atomic, and the main
         # apply plans again under the lock.
