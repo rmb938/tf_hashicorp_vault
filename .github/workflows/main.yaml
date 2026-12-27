@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# Queue applies instead of failing on the state lock when merges land close together.
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
 jobs:
   apply:
     permissions:
@@ -17,10 +22,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Tailscale
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          oauth-client-id: TvnznVpHib21CNTRL-kd3CwS6Swc11CNTRL
+          audience: api.tailscale.com/TvnznVpHib21CNTRL-kd3CwS6Swc11CNTRL
           tags: tag:githubactions-tf-hashicorp-vault
 
       - name: Auth GCP
@@ -35,14 +40,14 @@ jobs:
           sudo step ca root /usr/local/share/ca-certificates/smallstep-homelab-prod.crt --ca-url https://hl-us-homelab1-step-ca.tailnet-047c.ts.net --fingerprint 111301fb085dfc83f5390c0be68df3d68f5584853df0cb4c442383c33f2bd83a
           sudo chmod 0644 /usr/local/share/ca-certificates/smallstep-homelab-prod.crt
           sudo update-ca-certificates
-          curl https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200/v1/sys/health\?standbyok=true | jq .
+          curl https://openbao-1.us-homelab1.hl.rmb938.me:8200/v1/sys/health\?standbyok=true | jq .
           echo "STEP_CA=$(sudo cat /usr/local/share/ca-certificates/smallstep-homelab-prod.crt | base64 -w 0)" >> $GITHUB_ENV
 
       - name: Import Secrets
         id: import-secrets
         uses: hashicorp/vault-action@v3
         with:
-          url: https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200
+          url: https://openbao-1.us-homelab1.hl.rmb938.me:8200
           caCertificate: ${{ env.STEP_CA }}
           role: gha_rmb938_tf_hashicorp_vault
           method: jwt
@@ -62,19 +67,13 @@ jobs:
         run: terraform init
 
       - name: Terraform Plan
-        env:
-          TAILSCALE_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          TAILSCALE_OAUTH_CLIENT_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
         run: terraform plan -out tfplan
 
       - name: Terraform Apply
-        env:
-          TAILSCALE_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          TAILSCALE_OAUTH_CLIENT_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
         run: terraform apply tfplan
 
       # https://github.com/hashicorp/vault-action/issues/427
       - name: Revoke Vault Token
         if: always()
         run: |
-          curl -XPOST -sv -H "X-Vault-Token: ${{ env.VAULT_TOKEN }}" https://hashi-vault-1.us-homelab1.hl.rmb938.me:8200/v1/auth/token/revoke-self 
+          curl -XPOST -sv -H "X-Vault-Token: ${{ env.VAULT_TOKEN }}" https://openbao-1.us-homelab1.hl.rmb938.me:8200/v1/auth/token/revoke-self 
