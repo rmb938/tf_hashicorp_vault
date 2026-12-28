@@ -522,7 +522,7 @@ Terraform to manage Hashicorp Vault
 ## Admin login
 
 `auth_userpass_admin.tf` sets up userpass user `rmb938` with TOTP login MFA, for writing the secrets that
-aren't in Terraform (KV v1, `secret/*`, write-only). Terraform creates the user with a random password that
+aren't in Terraform (KV v1, `secret/*`, read/write). Terraform creates the user with a random password that
 no one knows. Set the real password and the TOTP seed once, by hand, in a root session on an OpenBao node
 (`BAO_ADDR=unix:///run/openbao/openbao.sock`), after the first apply:
 

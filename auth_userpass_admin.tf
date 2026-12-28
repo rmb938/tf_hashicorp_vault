@@ -1,5 +1,5 @@
 # Human admin login for the secrets Terraform doesn't hold (Grafana PDC token, garage secrets, …):
-# userpass + TOTP login MFA, write-only on `secret/*`. Nothing secret lives here or in state: the
+# userpass + TOTP login MFA, read/write on `secret/*`. Nothing secret lives here or in state: the
 # real password and the TOTP seed are set by hand in a root session (README).
 resource "vault_auth_backend" "userpass" {
   path = "userpass"
@@ -9,9 +9,9 @@ resource "vault_auth_backend" "userpass" {
 resource "vault_policy" "admin_secrets_write" {
   name   = "admin-secrets-write"
   policy = <<-EOT
-    # KV v1: write hand-made secrets, never read them back.
+    # KV v1: write hand-made secrets and read them back to check them.
     path "secret/*" {
-      capabilities = ["create", "update"]
+      capabilities = ["create", "read", "update", "list"]
     }
 
     # Let the admin change their own password.
