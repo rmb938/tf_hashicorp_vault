@@ -380,6 +380,45 @@ Terraform to manage Hashicorp Vault
   path "pki_openstack_ovn_ovsdb_intermediate/roles/+" {
     capabilities = ["create", "read", "update", "delete"]
   }
+
+  # Admin login (auth_userpass_admin.tf): entity + alias, TOTP method, login enforcement
+  path "identity/entity" {
+    capabilities = ["create", "update"]
+  }
+  path "identity/entity/id/*" {
+    capabilities = ["create", "read", "update", "delete"]
+  }
+  path "identity/entity/name/*" {
+    capabilities = ["read"]
+  }
+  path "identity/entity-alias" {
+    capabilities = ["create", "update"]
+  }
+  path "identity/entity-alias/id/*" {
+    capabilities = ["create", "read", "update", "delete"]
+  }
+  path "identity/lookup/entity" {
+    capabilities = ["update"]
+  }
+  path "identity/mfa/method/totp" {
+    capabilities = ["create", "update"]
+  }
+  path "identity/mfa/method/totp/*" {
+    capabilities = ["create", "read", "update", "delete"]
+  }
+  # CI never mints or wipes a TOTP seed; that's done by hand (Admin login, below).
+  path "identity/mfa/method/totp/generate" {
+    capabilities = ["deny"]
+  }
+  path "identity/mfa/method/totp/admin-generate" {
+    capabilities = ["deny"]
+  }
+  path "identity/mfa/method/totp/admin-destroy" {
+    capabilities = ["deny"]
+  }
+  path "identity/mfa/login-enforcement/*" {
+    capabilities = ["create", "read", "update", "delete"]
+  }
   EOF
   ```
 * Create the plan policy for this github repo: read-only, covering what `terraform plan` refreshes.
@@ -405,12 +444,33 @@ Terraform to manage Hashicorp Vault
   path "sys/auth/step-cert" {
     capabilities = ["read", "sudo"]
   }
+  path "sys/auth/userpass" {
+    capabilities = ["read", "sudo"]
+  }
 
-  # vault_jwt_auth_backend_role, vault_cert_auth_backend_role
+  # vault_jwt_auth_backend_role, vault_cert_auth_backend_role, vault_userpass_auth_backend_user
   path "auth/jwt-gha/role/*" {
     capabilities = ["read"]
   }
   path "auth/step-cert/certs/*" {
+    capabilities = ["read"]
+  }
+  path "auth/userpass/users/*" {
+    capabilities = ["read"]
+  }
+
+  # vault_identity_entity, vault_identity_entity_alias, vault_identity_mfa_totp,
+  # vault_identity_mfa_login_enforcement (config only; TOTP seeds aren't readable here)
+  path "identity/entity/id/*" {
+    capabilities = ["read"]
+  }
+  path "identity/entity-alias/id/*" {
+    capabilities = ["read"]
+  }
+  path "identity/mfa/method/totp/*" {
+    capabilities = ["read"]
+  }
+  path "identity/mfa/login-enforcement/*" {
     capabilities = ["read"]
   }
 
@@ -458,3 +518,25 @@ Terraform to manage Hashicorp Vault
 
   Their client IDs and audiences go in `main.yaml` / `pr.yaml` (not secret). Both tags need a `tagOwners`
   entry in the tailnet policy.
+
+## Admin login
+
+`auth_userpass_admin.tf` sets up userpass user `rmb938` with TOTP login MFA, for writing the secrets that
+aren't in Terraform (KV v1, `secret/*`, read/write). Terraform creates the user with a random password that
+no one knows. Set the real password and the TOTP seed once, by hand, in a root session on an OpenBao node
+(`BAO_ADDR=unix:///run/openbao/openbao.sock`), after the first apply:
+
+```bash
+read -rs P && printf %s "$P" | bao write auth/userpass/users/rmb938/password password=- && unset P
+E=$(bao read -field=id identity/entity/name/rmb938)
+M=$(bao list -format=json identity/mfa/method/totp | jq -r '.[0]')
+bao write -field=url identity/mfa/method/totp/admin-generate method_id="$M" entity_id="$E"
+```
+
+Add the `otpauth://` URL to the authenticator app, then clear the terminal. To replace a seed, run
+`admin-destroy` (same parameters) first. Log in from the LAN, either directly to a node or through
+HAProxy (`token_bound_cidrs`: main LAN + OPNsense):
+
+```bash
+BAO_ADDR=https://openbao-1.us-homelab1.hl.rmb938.me:8200 bao login -method=userpass username=rmb938
+```
