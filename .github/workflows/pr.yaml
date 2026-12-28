@@ -47,6 +47,45 @@ jobs:
           curl https://openbao-1.us-homelab1.hl.rmb938.me:8200/v1/sys/health\?standbyok=true | jq .
           echo "STEP_CA=$(sudo cat /usr/local/share/ca-certificates/smallstep-homelab-prod.crt | base64 -w 0)" >> $GITHUB_ENV
 
+      # TEMPORARY (B2d + B8 check; close, do not merge): a branch job can read state but not write
+      # it, and the apply JWT role refuses its token.
+      - name: State write and apply-role login must be denied
+        env:
+          BUCKET: gs://rmb-lab-tf_hashicorp_vault
+          PLAN_ROLE: gha_rmb938_tf_hashicorp_vault_plan
+          APPLY_ROLE: gha_rmb938_tf_hashicorp_vault
+        run: |
+          gcloud storage ls "$BUCKET/"
+          if echo test | gcloud storage cp - "$BUCKET/b2d-403-test"; then
+            echo "::error::branch job could write to the state bucket"; exit 1
+          fi
+          echo "state write denied as expected"
+
+          A=https://openbao-1.us-homelab1.hl.rmb938.me:8200
+          JWT=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fgithub.com%2Frmb938" | jq -r .value)
+          login() {
+            curl -sS -o /tmp/login.json -w '%{http_code}' -X POST "$A/v1/auth/jwt-gha/login" \
+              -d "$(jq -nc --arg r "$1" --arg j "$JWT" '{role: $r, jwt: $j}')"
+          }
+          revoke() {
+            curl -fsS -X POST -H "X-Vault-Token: $(jq -r .auth.client_token /tmp/login.json)" "$A/v1/auth/token/revoke-self"
+          }
+          # Control: the same JWT logs in with the plan role, so a refusal below comes from the
+          # apply role's bound claims, not a bad token or audience.
+          code=$(login "$PLAN_ROLE")
+          if [ "$code" != 200 ]; then
+            echo "::error::control login with $PLAN_ROLE failed ($code)"; jq -c .errors /tmp/login.json; exit 1
+          fi
+          revoke
+          echo "control login with $PLAN_ROLE ok (token revoked)"
+          code=$(login "$APPLY_ROLE")
+          if [ "$code" = 200 ]; then
+            revoke; echo "::error::$APPLY_ROLE accepted a branch job"; exit 1
+          fi
+          echo "$APPLY_ROLE refused as expected ($code): $(jq -c .errors /tmp/login.json)"
+          rm -f /tmp/login.json
+
       - name: Import Secrets
         id: import-secrets
         uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
