@@ -39,8 +39,9 @@ resource "vault_userpass_auth_backend_user" "admin" {
   token_ttl      = 3600
   token_max_ttl  = 3600
   # Main LAN (directly to openbao-N:8200, or through HAProxy: t2 sends X-Forwarded-For and the
-  # listener trusts it only from t2) and OPNsense (tailnet SNAT).
-  token_bound_cidrs = ["192.168.26.0/24", "192.168.23.254/32"]
+  # listener trusts it only from t2) and OPNsense (tailnet SNAT). A single address goes without `/32`:
+  # OpenBao reads it back that way, and the provider fails on the mismatch.
+  token_bound_cidrs = ["192.168.26.0/24", "192.168.23.254"]
 }
 
 resource "vault_identity_entity" "admin" {
